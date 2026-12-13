@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calcolo produzione cioccolato</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work tool for the factory floor, shown on a phone: sturdy, quick to read
+   IDEA a production order slip: inputs on top, the numbers the operator acts on below
+   PICTURE the big "kg ancora da produrre" figure and the result tiles, live
+   COLOUR cocoa brown bands, warm white/dark-cocoa panels, cream tiles, gold accent
+   TYPE Archivo wide 800 for figures + Inter for text
+   LAYOUT phone: one column (inputs, results, recipe); laptop: inputs left, results right */
+:root{color-scheme:light dark;--bg:light-dark(#f6f1ea,#140c08);--ink:light-dark(#22140d,#f3e9df);--soft:light-dark(#6b5446,#bca796);--panel:light-dark(#ffffff,#21150f);--line:light-dark(#e2d6ca,#3a2a20);--tile:light-dark(#f3e6cf,#2c1d14);--cocoa:#4a2a1a;--gold:#d29a2c;--red:light-dark(#b3261e,#ff8a7a);--green:light-dark(#1f7a3a,#7fd39a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--cocoa);color:#f7ece0;padding:18px max(4vw,16px) 0}
+header h1{font:800 clamp(26px,5vw,40px)/1.05 Archivo,sans-serif;font-stretch:112%;letter-spacing:-.02em;margin:0 0 14px}
+header p{margin:0 0 14px;color:#e2cdb9;font-size:14px}
+nav{display:flex;gap:4px;overflow-x:auto}
+nav a{flex:none;color:#f7ece0;text-decoration:none;padding:10px 16px;border-radius:10px 10px 0 0;font-weight:600;font-size:15px;min-height:44px;display:flex;align-items:center}
+nav a[aria-current=page]{background:var(--bg);color:var(--ink)}
+main{max-width:1180px;margin:0 auto;padding:18px max(4vw,16px) 40px}
+.view[hidden]{display:none}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:20px;align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+h2{font:700 19px/1.2 Archivo,sans-serif;margin:0 0 12px}
+.field{display:grid;gap:6px;margin-bottom:14px}
+.field>label,.lbl{font-weight:600;font-size:15px}
+select,input{font:16px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:9px 10px;min-height:44px;width:100%}
+input[type=number]{text-align:right}
+select:focus,input:focus,button:focus-visible,.check input:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
+.unit{display:flex;align-items:center;gap:8px}.unit span{color:var(--soft);white-space:nowrap}
+.check{display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer;font-weight:600;font-size:15px}
+.check input{width:24px;height:24px;min-height:0;accent-color:var(--cocoa);flex:none;margin:0}
+.sub{margin:2px 0 12px 36px;display:flex;align-items:center;gap:10px}
+.sub label{font-size:14px;color:var(--soft)}
+.sub input{max-width:120px}
+.sub[hidden],.subbox[hidden]{display:none}
+.subbox .sub{margin-bottom:8px}
+.sub .unit input{max-width:110px}.sub .unit select{width:auto;min-width:100px}
+.conv{margin:0 0 12px 36px;font-size:13px;color:var(--soft)}
+.plant{max-width:420px}.plant .unit input{max-width:140px}
+.hint{font-size:13px;color:var(--soft);margin:-8px 0 12px}
+.net{background:var(--cocoa);color:#fff;border-radius:14px;padding:14px 16px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 16px}
+.net .t{font-weight:600}
+.net .v{font:800 clamp(30px,7vw,44px)/1 Archivo,sans-serif;font-stretch:112%;white-space:nowrap}
+.info{font-size:14px;color:var(--soft);margin:8px 2px 0}
+.info:empty{display:none}
+.warn{color:var(--red);font-weight:600}
+.sec{margin-top:18px}
+.sec h3{font:700 15px/1.2 Inter,sans-serif;background:var(--cocoa);color:#fff;margin:0;padding:8px 12px;border-radius:10px 10px 0 0}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line);border-top:0;border-radius:0 0 10px 10px;overflow:hidden}
+.tiles.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.tiles.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.tile[hidden]{display:none!important}
+.tiles:has(+.tiles){border-radius:0}
+.tile{background:var(--tile);padding:10px 8px;text-align:center;border-right:1px solid var(--line)}
+.tile:last-child{border-right:0}
+.tile .k{font-size:13px;font-weight:600;color:var(--soft)}
+.tile .n{font:800 clamp(19px,4.2vw,26px)/1.15 Archivo,sans-serif;white-space:nowrap;margin-top:4px}
+#rFine{white-space:normal}
+.tile .n.s{font-size:18px;color:var(--green)}
+.line{background:var(--tile);border:1px solid var(--line);border-top:0;padding:10px 12px;font-weight:600}
+.line.last{border-radius:0 0 10px 10px}
+.row2{display:flex;justify-content:space-between;gap:12px}.row2 b{white-space:nowrap}
+.actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
+button{font:600 15px Inter,sans-serif;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:0 16px;cursor:pointer}
+button:hover{border-color:var(--gold)}
+button.main{background:var(--gold);border-color:var(--gold);color:#2a1608}
+button.x{width:44px;padding:0;color:var(--red);font-size:20px}
+.msg{font-size:14px;color:var(--soft)}
+.field>.msg:empty{display:none}
+.note{font-size:13px;color:var(--soft);margin-top:14px}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+table{border-collapse:collapse;width:100%}
+th{font-size:13px;font-weight:600;background:var(--cocoa);color:#fff;text-align:left;padding:8px 6px;vertical-align:bottom}
+td{padding:5px 4px;border-bottom:1px solid var(--line)}
+td input,td select{min-height:40px;padding:6px 8px}
+td.acc{text-align:center}td.acc input{width:24px;height:24px;min-height:0;min-width:0;accent-color:var(--cocoa)}
+.dcard{margin-top:14px;max-width:720px}
+.dh{font:700 17px/1.2 Archivo,sans-serif;margin:0 0 6px}
+textarea{width:100%;margin-top:12px;font:13px/1.4 ui-monospace,Menlo,monospace;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:10px;resize:vertical}
+.filebtn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:var(--panel);font:600 15px Inter,sans-serif;cursor:pointer}
+.filebtn input{position:absolute;width:1px;height:1px;opacity:0}
+.filebtn:focus-within{outline:3px solid var(--gold);outline-offset:1px}
+td.empty{padding:16px 12px;color:var(--soft);text-align:center}
+td.calc{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--green);font-weight:600;padding-right:10px}
+td.bad input{border-color:var(--red);background:color-mix(in srgb,var(--red) 12%,var(--bg))}
+td input[data-k=n]{min-width:190px}td select{min-width:150px}td input[type=number]{min-width:84px}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:420px){.tiles:not(.two){grid-template-columns:minmax(0,1fr)}.tiles:not(.two) .tile{border-right:0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;text-align:left;gap:10px}.tiles:not(.two) .tile:last-child{border-bottom:0}.tile .n{margin-top:0}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Calcolo produzione</h1>
+  <nav aria-label="Sezioni">
+    <a href="#produzione" data-v="produzione">Produzione</a>
+    <a href="#prodotti" data-v="prodotti">Prodotti</a>
+    <a href="#formati" data-v="formati">Formati</a>
+    <a href="#dati" data-v="dati">Dati</a>
+  </nav>
+</header>
+
+<main>
+<section class="view" id="v-produzione">
+  <div class="grid">
+    <div class="card">
+      <h2>Ordine di produzione</h2>
+      <div class="field"><label for="prod">Prodotto</label><select id="prod"></select><span class="msg" id="fmtLbl"></span></div>
+      <div class="field"><label for="kg">Kg da produrre</label><div class="unit"><input id="kg" type="number" min="0" step="1" inputmode="decimal" placeholder="0"><span>kg</span></div></div>
+      <div class="field"><label for="start">Orario di partenza</label><div class="unit"><input id="start" type="time" step="60" style="max-width:150px"><button type="button" id="now" style="min-height:44px">Adesso</button></div></div>
+      <label class="check"><input type="checkbox" id="cZ"> Considera prodotto in zona incarto</label>
+      <div class="sub" id="subZ"><label for="buf">Livello buffer</label><div class="unit"><input id="buf" type="number" min="0" max="100" step="1" inputmode="numeric" placeholder="0"><span>%</span></div></div>
+      <label class="check"><input type="checkbox" id="cI"> Considera prodotto all'interno dell'impianto</label>
+      <div class="subbox" id="subI">
+        <div class="sub"><label for="empty">Impianto vuoto</label><div class="unit"><input id="empty" type="number" min="0" step="1" inputmode="numeric" placeholder="0"><select id="emptyMode" aria-label="Unità impianto vuoto"><option value="stampi">stampi</option><option value="min">minuti</option></select></div></div>
+        <p class="conv" id="emptyConv"></p>
+      </div>
+      <label class="check"><input type="checkbox" id="cS"> Considera scarto di lavorazione</label>
+      <label class="check"><input type="checkbox" id="cP"> PIG</label>
+      <div class="sub" id="subP"><label for="pipe">Cioccolato nelle tubazioni</label><div class="unit"><input id="pipe" type="number" min="0" step="5" inputmode="numeric" value="325"><span>kg</span></div></div>
+      <div class="actions"><button id="copy">Copia riepilogo</button><span class="msg" id="msg" role="status"></span></div>
+    </div>
+
+    <div aria-live="polite">
+      <div class="net"><span class="t">Kg che l'impianto deve ancora produrre</span><span class="v" id="rNet">–</span></div>
+      <p class="info" id="rZone"></p>
+      <p class="info" id="rPlant"></p>
+
+      <div class="sec"><h3>Fabbisogno materie prime</h3>
+        <div class="tiles"><div class="tile"><div class="k">Cioccolato</div><div class="n" id="rC">–</div></div><div class="tile"><div class="k">Crema</div><div class="n" id="rCr">–</div></div><div class="tile" id="tAl"><div class="k">Altro</div><div class="n" id="rAl">–</div></div><div class="tile"><div class="k">Totale</div><div class="n" id="rT">–</div></div></div>
+</div>
+
+      <div class="sec"><h3>Partite di crema</h3>
+        <div class="line" id="rBatch">–</div>
+        <div class="line last row2"><span>Crema in eccesso</span><b id="rEx">–</b></div></div>
+
+      <div class="sec"><h3>Ore di produzione</h3>
+        <div class="tiles"><div class="tile"><div class="k">Ore di produzione</div><div class="n" id="rOre">–</div></div><div class="tile"><div class="k">Fine prevista</div><div class="n" id="rFine">–</div></div><div class="tile"><div class="k">Produzione oraria</div><div class="n" id="rKgh">–</div></div></div>
+        <p class="info" id="rEmpty"></p></div>
+
+      <div class="sec" id="pigSec"><h3>PIG</h3>
+        <div class="tiles"><div class="tile"><div class="k">Avviare quando mancano</div><div class="n" id="pOre">–</div></div><div class="tile"><div class="k">Restano da produrre</div><div class="n" id="pKg">–</div></div><div class="tile"><div class="k">Restano di crema</div><div class="n" id="pCr">–</div></div></div>
+        <p class="info" id="pTxt"></p></div>
+
+      <div class="sec"><h3>Ricetta del prodotto selezionato</h3>
+        <div class="tiles"><div class="tile"><div class="k">% Cioccolato</div><div class="n s" id="iC">–</div></div><div class="tile"><div class="k">% Crema</div><div class="n s" id="iCr">–</div></div><div class="tile"><div class="k">% Altro</div><div class="n s" id="iAl">–</div></div></div>
+        <div class="tiles"><div class="tile"><div class="k">Peso pezzo</div><div class="n s" id="iP">–</div></div><div class="tile"><div class="k">Scarto di lavorazione</div><div class="n s" id="iS">–</div></div><div class="tile"><div class="k">Velocità impianto</div><div class="n s" id="iV">–</div></div></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="v-prodotti" hidden>
+  <h2>Prodotti</h2>
+  <p class="msg">Per ogni prodotto: formato, percentuali e scarto. % Altro è per eventuali inclusioni messe a parte. Se cioccolato + crema + altro non fanno 100%, le celle diventano rosse. Sul telefono scorri la tabella verso destra.</p>
+  <div class="scroll"><table><thead><tr><th>Prodotto</th><th>Formato</th><th>% Cioccolato</th><th>% Crema</th><th>% Altro</th><th>Scarto %</th><th></th></tr></thead><tbody id="tR"></tbody></table></div>
+  <div class="actions"><button class="main" id="addR">+ Nuovo prodotto</button></div>
+</section>
+
+<section class="view" id="v-formati" hidden>
+  <h2>Formati</h2>
+  <p class="msg">Dati dell'impianto per formato. Velocità massima 15 stampi/min. La capacità del buffer è a buffer pieno; lasciarla a 0 per i formati senza buffer (es. ovetti). Accoppiato: ogni alveolo contiene metà pezzo (es. ovetti), quindi i pezzi per stampo sono la metà degli alveoli. Sul telefono scorri la tabella verso destra.</p>
+  <div class="field plant"><label for="molds">Stampi colati con impianto pieno (su 1.070 totali)</label><div class="unit"><input id="molds" type="number" min="0" step="10" inputmode="numeric"><span>stampi</span></div></div>
+  <div class="scroll"><table><thead><tr><th>Formato</th><th>Accoppiato</th><th>Peso (g)</th><th>Stampi/min</th><th>Alveoli</th><th>Nastri entrata buffer (kg)</th><th>Capacità buffer (kg)</th><th>Nastri verso incarto (kg)</th><th>Nastri verso pedane (kg)</th><th>kg/h</th><th></th></tr></thead><tbody id="tF"></tbody></table></div>
+  <div class="actions"><button class="main" id="addF">+ Nuovo formato</button></div>
+</section>
+
+<section class="view" id="v-dati" hidden>
+  <h2>Dati</h2>
+  <p class="msg">Prodotti, formati e stampi colati sono salvati solo nel browser di questo telefono. Da qui si possono esportare, per tenerne una copia o passarli a un collega, e importare.</p>
+  <div class="card dcard">
+    <h3 class="dh">Esporta</h3>
+    <p class="msg" id="expInfo"></p>
+    <div class="actions"><button class="main" id="expCopy">Copia dati</button><span class="msg" id="expMsg" role="status"></span></div>
+    <textarea id="expText" readonly rows="5" aria-label="Dati esportati"></textarea>
+  </div>
+  <div class="card dcard">
+    <h3 class="dh">Importa</h3>
+    <p class="msg">Incollare il testo copiato con <b>Copia dati</b> da un altro telefono. <b>L'importazione sostituisce tutti i prodotti e i formati di questo telefono.</b></p>
+    <textarea id="impText" rows="5" placeholder="Incollare qui i dati esportati" aria-label="Dati da importare"></textarea>
+    <div class="actions"><button class="main" id="impBtn">Importa</button><span class="msg" id="impMsg" role="status"></span></div>
+  </div>
+  <div class="card dcard">
+    <h3 class="dh">Cancella</h3>
+    <p class="msg">Cancella tutti i prodotti e i formati da questo telefono. Conviene esportarli prima.</p>
+    <div class="actions"><button id="resetAll">Cancella tutti i dati</button></div>
+  </div>
+</section>
+</main>
+
+<script>
+{
+const KEY = 'calcolo-produzione-dati';
+const DEF = { formati: [], ricette: [] };
+let db;
+try { db = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+if (!db || !Array.isArray(db.formati) || !Array.isArray(db.ricette)) db = structuredClone(DEF);
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} };
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isFinite(n) ? n : 0; };
+const f1 = x => x.toLocaleString('it-IT', {minimumFractionDigits:1, maximumFractionDigits:1, useGrouping:'always'});
+const f0 = x => x.toLocaleString('it-IT', {maximumFractionDigits:0, useGrouping:'always'});
+const kg = x => f1(x) + ' kg';
+const hm = h => { const m = Math.floor(h * 60 + 1e-6); return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0'); };
+const durata = m => m < 60 ? f0(Math.round(m)) + ' min' : hm(m / 60) + ' ore';
+// accoppiato: ogni alveolo contiene metà pezzo (es. ovetti), quindi i pezzi per stampo sono metà degli alveoli
+const perStampo = f => num(f.a) / (f.acc ? 2 : 1);
+const kgh = f => num(f.v) * perStampo(f) * 60 * num(f.p) / 1000;
+const findF = n => db.formati.find(f => f.n === n);
+
+/* ---------- navigation ---------- */
+const views = ['produzione', 'prodotti', 'formati', 'dati'];
+const route = () => {
+  const v = views.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'produzione';
+  views.forEach(x => { $('v-' + x).hidden = x !== v; });
+  document.querySelectorAll('nav a').forEach(a => { if (a.dataset.v === v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  if (v === 'produzione') { fillProducts(); calc(); }
+  if (v === 'prodotti') renderR();
+  if (v === 'dati') renderD();
+  if (v === 'formati') { renderF(); $('molds').value = db.molds ?? 900; }
+};
+window.addEventListener('hashchange', route);
+
+/* ---------- produzione ---------- */
+const fillProducts = () => {
+  const cur = $('prod').value;
+  $('prod').innerHTML = db.ricette.map(r => `<option${r.n === cur ? ' selected' : ''}>${esc(r.n)}</option>`).join('');
+};
+
+function batches(crema) {
+  if (crema <= 0.0005) return {T: 0, n: 0, txt: 'Non serve nessuna partita di crema.'};
+  const T = Math.max(200, Math.ceil(Math.round(crema * 1000) / 1000 / 100) * 100);
+  const r = T % 500, q = Math.floor(T / 500);
+  let parts = [], n;
+  if (r === 100) { if (q - 1 > 0) parts.push(`${q - 1} da 500 kg`); parts.push('1 da 400 kg', '1 da 200 kg'); n = q + 1; }
+  else { if (q > 0) parts.push(`${q} da 500 kg`); if (r > 0) parts.push(`1 da ${r} kg`); n = q + (r > 0 ? 1 : 0); }
+  const list = parts.length > 1 ? parts.slice(0, -1).join(', ') + ' e ' + parts[parts.length - 1] : parts[0];
+  return {T, n, txt: (n === 1 ? 'Serve 1 partita di crema: ' : `Servono ${n} partite di crema: `) + list + '.'};
+}
+
+let last = null;
+function calc() {
+  const r = db.ricette.find(x => x.n === $('prod').value);
+  const f = r && findF(r.f);
+  $('subZ').hidden = !$('cZ').checked || !(f && num(f.cap) > 0); $('subP').hidden = !$('cP').checked; $('subI').hidden = !$('cI').checked;
+  const ids = ['rNet','rC','rCr','rAl','rT','iAl','rEx','rOre','rFine','rKgh','pOre','pKg','pCr','iC','iCr','iP','iS','iV'];
+  if (!r || !f) {
+    ids.forEach(i => $(i).textContent = '–');
+    $('fmtLbl').innerHTML = `<span class="warn">${r ? 'Formato del prodotto non trovato nella scheda Formati' : (db.ricette.length ? 'Scegliere un prodotto' : 'Nessun prodotto: creare prima un formato nella scheda Formati, poi il prodotto nella scheda Prodotti')}</span>`;
+    ['rZone','rPlant','rEmpty','pTxt','emptyConv'].forEach(i => $(i).textContent = ''); $('rBatch').textContent = '–'; last = null; return;
+  }
+  $('fmtLbl').textContent = '';
+  const K = Math.max(0, num($('kg').value));
+  const nastri = num(f.ne) + num(f.ni) + num(f.np);
+  const hasBuf = num(f.cap) > 0;
+  const bufEmpty = hasBuf && $('buf').value.trim() === '';
+  const bufKg = Math.min(100, Math.max(0, num($('buf').value))) / 100 * num(f.cap);
+  const zone = $('cZ').checked ? nastri + bufKg : 0;
+  // prodotto all'interno dell'impianto
+  const vel = num(f.v), molds = Math.max(0, num(db.molds ?? 900)), ev = Math.max(0, num($('empty').value));
+  const emptyMolds = Math.min(molds, $('emptyMode').value === 'min' ? ev * vel : ev);
+  const goodMolds = molds - emptyMolds;
+  const plant = $('cI').checked ? goodMolds * perStampo(f) * num(f.p) / 1000 : 0;
+  $('emptyConv').textContent = ev > 0 && vel > 0
+    ? ($('emptyMode').value === 'min' ? `= ${f0(Math.min(molds, ev * vel))} stampi vuoti a ${f1(vel)} stampi/min` : `= ${durata(ev / vel)} di vuoto a ${f1(vel)} stampi/min`)
+      + (ev > 0 && ($('emptyMode').value === 'min' ? ev * vel : ev) > molds ? ' (più degli stampi colati: considerati tutti vuoti)' : '')
+    : '';
+  const sc = $('cS').checked ? num(r.s) / 100 : 0;
+  const net = Math.max(0, K - zone - plant) * (1 + sc);   // con lo scarto l'impianto deve produrre di più
+  const z = $('rZone');
+  z.innerHTML = $('cZ').checked && bufEmpty ? '<span class="warn">Indicare la percentuale del buffer.</span> Per ora sono tolti solo i kg sui nastri.' : '';
+  const pl = $('rPlant');
+  pl.textContent = '';
+  if ($('cI').checked && num(f.a) <= 0) pl.innerHTML = '<span class="warn">Alveoli del formato non inseriti (scheda Formati): prodotto nell\'impianto non calcolato.</span>';
+  if (K > 0 && zone + plant >= K) pl.innerHTML = `<span class="warn">Il prodotto già in zona incarto e nell'impianto (${esc(kg(zone + plant))}) copre i kg da produrre. Non serve altra produzione.</span>`;
+
+  const C = net * num(r.c) / 100, Cr = net * num(r.cr) / 100, Al = net * num(r.al) / 100;
+  const b = batches(Cr);
+  const rate = kgh(f), ore = rate > 0 ? net / rate : 0;
+  $('rNet').textContent = kg(net);
+  $('rC').textContent = kg(C); $('rCr').textContent = kg(Cr); $('rAl').textContent = kg(Al); $('tAl').hidden = !(num(r.al) > 0);
+  $('tAl').parentElement.classList.toggle('four', num(r.al) > 0);
+  $('rT').textContent = kg(C + Cr + Al);
+  $('rBatch').textContent = b.txt; $('rEx').textContent = kg(Math.max(0, b.T - Cr));
+  $('rOre').textContent = rate > 0 ? hm(ore) : '–';
+  // fine prevista = orario di partenza + ore di produzione (se manca l'orario, si parte da adesso)
+  const st = /^(\d{1,2}):(\d{2})/.exec($('start').value);
+  const startMin = st ? (+st[1]) * 60 + (+st[2]) : new Date().getHours() * 60 + new Date().getMinutes();
+  const endMin = startMin + Math.floor(ore * 60 + 1e-6);
+  const days = Math.floor(endMin / 1440), em = endMin % 1440;
+  const end = String(Math.floor(em / 60)).padStart(2, '0') + ':' + String(em % 60).padStart(2, '0') + (days === 1 ? ' (domani)' : days > 1 ? ` (+${days} giorni)` : '');
+  $('rFine').textContent = rate > 0 ? end : '–';
+  $('rKgh').textContent = rate > 0 ? f1(rate) + ' kg/h' : '–';
+  $('rEmpty').textContent = '';
+  if (rate <= 0) $('rEmpty').innerHTML = '<span class="warn">Inserire velocità e alveoli del formato nella scheda Formati per calcolare le ore.</span>';
+
+  const pipe = Math.max(0, num($('pipe').value));
+  const pigOn = $('cP').checked && rate > 0 && C > 0;
+  $('pigSec').style.opacity = $('cP').checked ? 1 : .55;
+  let pig = null;
+  if (pigOn) {
+    const share = Math.min(1, pipe / C);
+    pig = {ore: ore * share, kg: net * share, cr: Math.max(0, b.T - Cr * (1 - share)), now: pipe >= C};
+    $('pOre').textContent = hm(pig.ore) + ' ore'; $('pKg').textContent = kg(pig.kg); $('pCr').textContent = kg(pig.cr);
+    pig.txt = pig.now ? 'Avviare il pig subito: il cioccolato nelle tubazioni basta per tutta la produzione rimanente.'
+      : `Avviare il pig quando mancano ${hm(pig.ore)} ore, quando restano da produrre ${kg(pig.kg)} o quando restano ${kg(pig.cr)} di crema.`;
+    $('pTxt').innerHTML = pig.now ? `<span class="warn">${esc(pig.txt)}</span>` : '';
+  } else {
+    ['pOre','pKg','pCr'].forEach(i => $(i).textContent = '–');
+    $('pTxt').textContent = '';
+  }
+  $('iC').textContent = f1(num(r.c)) + '%'; $('iCr').textContent = f1(num(r.cr)) + '%'; $('iAl').textContent = f1(num(r.al)) + '%'; $('iP').textContent = f1(num(f.p)) + ' g';
+  $('iS').textContent = f1(num(r.s)) + '%'; $('iV').textContent = f1(num(f.v)) + ' stampi/min';
+  last = {r, K, zone, plant, net, C, Cr, Al, b, ore, rate, end, pig};
+}
+['prod','kg','start','buf','pipe','cZ','cS','cP','cI','empty','emptyMode'].forEach(i => { $(i).addEventListener('input', calc); $(i).addEventListener('change', calc); });
+
+$('copy').addEventListener('click', async () => {
+  if (!last) return;
+  const L = last, t = [
+    `ORDINE DI PRODUZIONE – ${L.r.n}`,
+    `Kg da produrre: ${kg(L.K)}`,
+    `Zona incarto: ${$('cZ').checked ? kg(L.zone) : 'non considerata'}`,
+    `Prodotto nell'impianto: ${$('cI').checked ? kg(L.plant) : 'non considerato'}`,
+    `Kg ancora da produrre: ${kg(L.net)}`,
+    `Cioccolato: ${kg(L.C)} – Crema: ${kg(L.Cr)}` + (L.Al > 0 ? ` – Altro: ${kg(L.Al)}` : '') + ` – Totale: ${kg(L.C + L.Cr + L.Al)}`,
+    L.b.txt + ` Crema in eccesso: ${kg(Math.max(0, L.b.T - L.Cr))}.`,
+    `Partenza: ${$('start').value || 'adesso'} – Ore di produzione: ${hm(L.ore)} – Fine prevista: ${L.end}`,
+    L.pig ? L.pig.txt : 'PIG non considerato.'
+  ].join('\n');
+  try { await navigator.clipboard.writeText(t); $('msg').textContent = 'Riepilogo copiato.'; }
+  catch (e) { $('msg').textContent = 'Copia non consentita da questo browser.'; }
+});
+
+/* ---------- ricette ---------- */
+function renderR() {
+  const opts = sel => db.formati.map(f => `<option${f.n === sel ? ' selected' : ''}>${esc(f.n)}</option>`).join('') + (findF(sel) ? '' : `<option selected value="${esc(sel)}">${esc(sel || '—')} (non trovato)</option>`);
+  if (!db.ricette.length) { $('tR').innerHTML = `<tr><td colspan="7" class="empty">Nessun prodotto. ${db.formati.length ? 'Toccare + Nuovo prodotto.' : 'Creare prima un formato nella scheda Formati.'}</td></tr>`; return; }
+  $('tR').innerHTML = db.ricette.map((r, i) => {
+    const bad = Math.abs(num(r.c) + num(r.cr) + num(r.al) - 100) > 0.001 ? ' bad' : '';
+    return `<tr data-i="${i}">
+      <td><input data-k="n" value="${esc(r.n)}" aria-label="Prodotto"></td>
+      <td><select data-k="f" aria-label="Formato">${opts(r.f)}</select></td>
+      <td class="${bad}"><input data-k="c" type="number" min="0" max="100" step="0.1" value="${esc(r.c)}" aria-label="% cioccolato"></td>
+      <td class="${bad}"><input data-k="cr" type="number" min="0" max="100" step="0.1" value="${esc(r.cr)}" aria-label="% crema"></td>
+      <td class="${bad}"><input data-k="al" type="number" min="0" max="100" step="0.1" value="${esc(r.al ?? 0)}" aria-label="% altro"></td>
+      <td><input data-k="s" type="number" min="0" max="50" step="0.1" value="${esc(r.s)}" aria-label="Scarto %"></td>
+      <td><button class="x" data-del="${i}" aria-label="Elimina ${esc(r.n)}">×</button></td></tr>`;
+  }).join('');
+}
+$('tR').addEventListener('change', e => {
+  const tr = e.target.closest('tr'); if (!tr || !e.target.dataset.k) return;
+  const r = db.ricette[+tr.dataset.i], k = e.target.dataset.k;
+  r[k] = ['n','f'].includes(k) ? e.target.value : num(e.target.value);
+  save();
+  // aggiorna solo la riga modificata, senza ridisegnare la tabella (così il campo toccato resta attivo)
+  const bad = Math.abs(num(r.c) + num(r.cr) + num(r.al) - 100) > 0.001;
+  tr.querySelectorAll('[data-k=c],[data-k=cr],[data-k=al]').forEach(i => i.parentElement.classList.toggle('bad', bad));
+});
+$('tR').addEventListener('click', e => { const b = e.target.closest('[data-del]'); if (!b) return; db.ricette.splice(+b.dataset.del, 1); save(); renderR(); });
+$('addR').addEventListener('click', () => { db.ricette.push({n:'Nuovo prodotto', f:db.formati[0]?.n || '', c:50, cr:50, al:0, s:3}); save(); renderR(); });
+
+/* ---------- formati ---------- */
+function renderF() {
+  const cols = ['p','v','a','ne','cap','ni','np'];
+  if (!db.formati.length) { $('tF').innerHTML = '<tr><td colspan="11" class="empty">Nessun formato. Toccare + Nuovo formato.</td></tr>'; return; }
+  $('tF').innerHTML = db.formati.map((f, i) => `<tr data-i="${i}">
+    <td><input data-k="n" value="${esc(f.n)}" aria-label="Formato"></td>
+    <td class="acc"><input data-k="acc" type="checkbox"${f.acc ? ' checked' : ''} aria-label="Accoppiato"></td>
+    ${cols.map(k => `<td${k === 'v' && num(f.v) > 15 ? ' class="bad"' : ''}><input data-k="${k}" type="number" min="0" step="0.1" value="${esc(f[k])}" aria-label="${k}"></td>`).join('')}
+    <td class="calc">${f1(kgh(f))}</td>
+    <td><button class="x" data-del="${i}" aria-label="Elimina ${esc(f.n)}">×</button></td></tr>`).join('');
+}
+$('tF').addEventListener('change', e => {
+  const tr = e.target.closest('tr'); if (!tr || !e.target.dataset.k) return;
+  const f = db.formati[+tr.dataset.i], k = e.target.dataset.k;
+  if (k === 'n') { const old = f.n; f.n = e.target.value; db.ricette.forEach(r => { if (r.f === old) r.f = f.n; }); }
+  else if (k === 'acc') f.acc = e.target.checked;
+  else f[k] = num(e.target.value);
+  save();
+  const calc = tr.querySelector('td.calc'); if (calc) calc.textContent = f1(kgh(f));
+  const vIn = tr.querySelector('[data-k=v]'); if (vIn) vIn.parentElement.classList.toggle('bad', num(f.v) > 15);
+});
+$('tF').addEventListener('click', e => { const b = e.target.closest('[data-del]'); if (!b) return; db.formati.splice(+b.dataset.del, 1); save(); renderF(); });
+$('addF').addEventListener('click', () => { db.formati.push({n:'Nuovo formato', p:10, acc:false, v:12, a:24, ne:0, cap:0, ni:0, np:0}); save(); renderF(); });
+$('molds').addEventListener('change', e => { db.molds = Math.max(0, num(e.target.value)); save(); });
+// cancellazione in due tocchi, per evitare errori
+const reset = e => {
+  const btn = e.currentTarget;
+  if (!btn.dataset.armed) { btn.dataset.armed = '1'; btn.textContent = 'Tocca di nuovo per cancellare tutto'; btn.style.color = 'var(--red)'; setTimeout(() => { delete btn.dataset.armed; btn.textContent = 'Cancella tutti i dati'; btn.style.color = ''; }, 4000); return; }
+  db = structuredClone(DEF); db.molds = 900; save(); $('prod').value = ''; route();
+  delete btn.dataset.armed; btn.textContent = 'Cancella tutti i dati'; btn.style.color = '';
+};
+$('resetAll').addEventListener('click', reset);
+
+/* ---------- dati: esporta / importa ---------- */
+const nF = n => n + (n === 1 ? ' formato' : ' formati'), nP = n => n + (n === 1 ? ' prodotto' : ' prodotti');
+const exportText = () => JSON.stringify({app: 'calcolo-produzione', versione: 1, esportato: new Date().toISOString().slice(0, 16).replace('T', ' '),
+  stampiColati: db.molds ?? 900, formati: db.formati, prodotti: db.ricette}, null, 1);
+function renderD() {
+  $('expInfo').textContent = `Su questo telefono: ${db.formati.length} ${db.formati.length === 1 ? 'formato' : 'formati'}, ${db.ricette.length} ${db.ricette.length === 1 ? 'prodotto' : 'prodotti'}, ${f0(db.molds ?? 900)} stampi colati.`;
+  $('expText').value = exportText();
+}
+$('expCopy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(exportText()); $('expMsg').textContent = 'Dati copiati: incollarli in una nota o in un messaggio.'; }
+  catch (e) { $('expText').select(); $('expMsg').textContent = 'Copia automatica non consentita: tenere premuto sul testo qui sotto e copiarlo.'; }
+});
+const parseImport = txt => {
+  let d; try { d = JSON.parse(txt); } catch (e) { return {err: 'Il testo non è valido: copiarlo di nuovo per intero con Copia dati dall\'altro telefono.'}; }
+  if (!d || d.app !== 'calcolo-produzione' || !Array.isArray(d.formati) || !Array.isArray(d.prodotti)) return {err: 'Questi non sono dati del calcolo produzione.'};
+  const clean = o => (o && typeof o === 'object') ? o : null;
+  const formati = d.formati.map(clean).filter(Boolean).map(f => ({n: String(f.n ?? ''), p: num(f.p), acc: !!f.acc, v: num(f.v), a: num(f.a), ne: num(f.ne), cap: num(f.cap), ni: num(f.ni), np: num(f.np)}));
+  const prodotti = d.prodotti.map(clean).filter(Boolean).map(r => ({n: String(r.n ?? ''), f: String(r.f ?? ''), c: num(r.c), cr: num(r.cr), al: num(r.al), s: num(r.s)}));
+  return {formati, prodotti, molds: d.stampiColati != null ? Math.max(0, num(d.stampiColati)) : 900};
+};
+let pending = null;
+const doImport = txt => {
+  const res = parseImport(txt.trim());
+  if (res.err) { $('impMsg').innerHTML = `<span class="warn">${esc(res.err)}</span>`; pending = null; return; }
+  const btn = $('impBtn');
+  if (pending !== txt) {
+    pending = txt;
+    $('impMsg').innerHTML = `Trovati ${nF(res.formati.length)} e ${nP(res.prodotti.length)}. <span class="warn">Toccare di nuovo Importa per sostituire i dati di questo telefono.</span>`;
+    btn.textContent = 'Conferma importazione'; return;
+  }
+  db = {formati: res.formati, ricette: res.prodotti, molds: res.molds}; save();
+  pending = null; btn.textContent = 'Importa'; $('impText').value = ''; $('prod').value = '';
+  $('impMsg').textContent = `Importati ${nF(res.formati.length)} e ${nP(res.prodotti.length)}.`;
+  renderD();
+};
+$('impBtn').addEventListener('click', () => doImport($('impText').value));
+$('impText').addEventListener('input', () => { pending = null; $('impBtn').textContent = 'Importa'; $('impMsg').textContent = ''; });
+
+
+const setNow = () => { const d = new Date(); $('start').value = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+$('now').addEventListener('click', () => { setNow(); calc(); });
+setNow();
+fillProducts();
+route();
+}
+</script>
+</body>
+</html>
